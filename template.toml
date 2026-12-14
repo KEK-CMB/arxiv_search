@@ -1,0 +1,34 @@
+[default]
+and_or = "and"
+
+[title]
+str = ""
+and_or = "or"
+
+[author]
+str = ["Eiichiro Komatsu"]
+and_or = "or"
+
+[abstract]
+str = ""
+and_or = "or"
+
+[comment]
+str = ""
+and_or = "or"
+
+[journal_reference]
+str = ""
+and_or = "or"
+
+[subject_category]
+str = ""
+and_or = "or"
+
+[report_number]
+str = ""
+and_or = "or"
+
+[keywords]
+str = ["cosmic microwave background"]
+and_or = "or"

@@ -1,7 +1,7 @@
 #! /usr/bin/env python3
 
 import argparse
-import json
+import tomllib
 import textwrap
 import shutil
 
@@ -11,7 +11,7 @@ import tqdm
 
 
 def write_html(df, output):
-    # https://info.arxiv.org/help/api/user-manual.html#sort
+    # https://qiita.com/TKfumi/items/05fc0208014a83fb8079
     scripts = """
     <link href="https://cdn.datatables.net/v/dt/jq-3.6.0/dt-1.13.4/datatables.min.css" rel="stylesheet"/>
     <script src="https://cdn.datatables.net/v/dt/jq-3.6.0/dt-1.13.4/datatables.min.js"></script>
@@ -24,20 +24,34 @@ def write_html(df, output):
         f.write(html)
 
 
-def add_pre(settings: dict[str, list[str]],
-            prefix1: str, prefix2: str, query: [list[str, ...]]):
-    if prefix1 in settings and settings[prefix1] is not None:
-        for item in settings[prefix1]:
-            query.append(f'{prefix2}:"{item}"')
+def add_pre(settings: dict[str, dict[str, list[str]]],
+            prefix1: str, prefix2: str, query: list[str]):
+    if prefix1 not in settings:
+        return
+    stg = settings[prefix1]
+    if 'str' not in stg:
+        return
+    if stg['str'] == '':
+        return
+    if 'and_or' in stg and stg['and_or'] == 'or':
+        AO = 'OR '
+    else:
+        AO = 'AND '
+
+    if prefix2 is None:
+        tmpq = [f'"{item}"' for item in stg['str']]
+    else:
+        tmpq = [f'{prefix2}:"{item}"' for item in stg['str']]
+    query.append(AO.join(tmpq))
 
 
 def main(args):
     # https://info.arxiv.org/help/api/user-manual.html#query_details
-    with open(args.file, 'r') as f:
-        settings = json.load(f)
+    with open(args.file, 'rb') as f:
+        settings = tomllib.load(f)
     query = []
-    if 'and_or' in settings:
-        if settings['and_or'] == 'or':
+    if 'default' in settings and 'and_or' in settings['default']:
+        if settings['default']['and_or'] == 'or':
             AO = ' OR '
         else:
             AO = ' AND '
@@ -47,12 +61,10 @@ def main(args):
     add_pre(settings, 'author', 'au', query)
     add_pre(settings, 'abstract', 'abs', query)
     add_pre(settings, 'comment', 'co', query)
-    add_pre(settings, 'journal reference', 'jr', query)
-    add_pre(settings, 'subject category', 'cat', query)
-    add_pre(settings, 'report number', 'rn', query)
-    if 'keywords' in settings and settings['keywords'] is not None:
-        for kw in settings['keywords']:
-            query.append(f'"{kw}"')
+    add_pre(settings, 'journal_reference', 'jr', query)
+    add_pre(settings, 'subject_category', 'cat', query)
+    add_pre(settings, 'report_number', 'rn', query)
+    add_pre(settings, 'keywords', None, query)
     que = AO.join(query)
     term_width = shutil.get_terminal_size().columns-5
     print('arXiv API query:')

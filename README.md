@@ -12,6 +12,7 @@ See `python3 main.py -h` for more details.
 
 Requirements:
 -------------
+Python >= 3.11
 See `requirements.txt`
 
 License:
