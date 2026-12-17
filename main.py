@@ -29,20 +29,20 @@ def add_pre(settings: dict[str, dict[str, list[str]]],
     if prefix1 not in settings:
         return
     stg = settings[prefix1]
-    if 'str' not in stg:
+    if 'words' not in stg:
         return
-    if stg['str'] == '':
+    if stg['words'] == []:
         return
     if 'and_or' in stg and stg['and_or'] == 'or':
-        AO = 'OR '
+        AO = ' OR '
     else:
-        AO = 'AND '
+        AO = ' AND '
 
     if prefix2 is None:
-        tmpq = [f'"{item}"' for item in stg['str']]
+        tmpq = [f'"{item}"' for item in stg['words']]
     else:
-        tmpq = [f'{prefix2}:"{item}"' for item in stg['str']]
-    query.append(AO.join(tmpq))
+        tmpq = [f'{prefix2}:"{item}"' for item in stg['words']]
+    query.append('('+AO.join(tmpq)+')')
 
 
 def main(args):

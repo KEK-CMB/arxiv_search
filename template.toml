@@ -2,33 +2,33 @@
 and_or = "and"
 
 [title]
-str = ""
+words = []
 and_or = "or"
 
 [author]
-str = ["Eiichiro Komatsu"]
+words = ["Eiichiro Komatsu"]
 and_or = "or"
 
 [abstract]
-str = ""
+words = []
 and_or = "or"
 
 [comment]
-str = ""
+words = []
 and_or = "or"
 
 [journal_reference]
-str = ""
+words = []
 and_or = "or"
 
 [subject_category]
-str = ""
+words = []
 and_or = "or"
 
 [report_number]
-str = ""
+words = []
 and_or = "or"
 
 [keywords]
-str = ["cosmic microwave background"]
+words = ["cosmic microwave background"]
 and_or = "or"
