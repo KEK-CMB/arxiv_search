@@ -82,9 +82,46 @@ def tokenize(text):
     return words
 
 
-def count_words(text, stop, min_length):
+def extract_phrase(text, phrase):
+    """熟語を数えて本文から取り除く。大文字小文字、ハイフン、末尾の複数形 s の違いはまとめる。"""
+    body = r"[\s-]+".join(re.escape(w) for w in re.split(r"[\s-]+", phrase))
+    pattern = rf"(?<![A-Za-z0-9]){body}s?(?![A-Za-z0-9])"
+    # 前後の単語がつながって別の熟語に見えないよう "|" に置き換える
+    return re.subn(pattern, " | ", text, flags=re.IGNORECASE)
+
+
+def find_phrases(text, n, stop, min_count):
+    """同じ行で連続する英単語 n 語のうち、min_count 回以上出るものを多い順に返す。"""
+    grams = Counter()
+    for run in re.findall(r"[A-Za-z][\w+#'-]*(?: +[A-Za-z][\w+#'-]*)+", text):
+        words = run.lower().split()
+        for i in range(len(words) - n + 1):
+            gram = words[i:i + n]
+            if not any(w in stop or len(w) < 2 for w in gram):
+                grams[" ".join(gram)] += 1
+    for gram in list(grams):  # 単数形もあれば複数形をそちらにまとめる
+        if gram.endswith("s") and gram[:-1] in grams:
+            grams[gram[:-1]] += grams.pop(gram)
+    return [g for g, c in grams.most_common() if c >= min_count]
+
+
+def count_words(text, stop, min_length, phrases=(), auto_phrases=0):
     counts = Counter()
-    for word in tokenize(unicodedata.normalize("NFKC", text)):
+    text = unicodedata.normalize("NFKC", text)
+    # 長い熟語から順に取り出し、構成する単語を二重に数えないようにする
+    for phrase in sorted(phrases, key=len, reverse=True):
+        text, n = extract_phrase(text, phrase)
+        if n and phrase not in stop:
+            counts[phrase] += n
+    if auto_phrases:
+        for size in (3, 2):
+            for phrase in find_phrases(text, size, stop, auto_phrases):
+                replaced, n = extract_phrase(text, phrase)
+                if n >= auto_phrases:  # 先に取り出した熟語と重なって減ったものは除く
+                    text = replaced
+                    if phrase not in stop:
+                        counts[phrase] += n
+    for word in tokenize(text):
         word = word.lower() if word.isascii() else word
         if len(word) >= min_length and word not in stop and re.search(r"\w", word):
             counts[word] += 1
@@ -165,7 +202,14 @@ def main():
     ap.add_argument("--max-size", type=float, default=90, help="largest font size (default: %(default)s)")
     ap.add_argument("--min-length", type=int, default=2, help="shortest word length to count (default: %(default)s)")
     ap.add_argument("--exclude", default="", help="words to exclude, separated by commas")
+    ap.add_argument("--phrases", default="",
+                    help="phrases to count as one keyword, separated by commas")
+    ap.add_argument("--auto-phrases", type=int, default=0, metavar="N",
+                    help="also join 2-3 English words that appear together at least N times "
+                    "(default: off)")
     args = ap.parse_args()
+    if args.auto_phrases < 0 or args.auto_phrases == 1:
+        ap.error("--auto-phrases must be 2 or more (0 turns it off)")
     if args.top < 1 or not 0 < args.min_size <= args.max_size:
         ap.error("--top must be at least 1, and sizes must satisfy 0 < min-size <= max-size")
 
@@ -180,17 +224,21 @@ def main():
 
     exclude = {w.strip() for w in args.exclude.split(",") if w.strip()}
     counts = count_words(text, STOPWORDS | exclude | {w.lower() for w in exclude},
-                         args.min_length)
+                         args.min_length,
+                         [w.strip() for w in args.phrases.split(",") if w.strip()],
+                         args.auto_phrases)
     items = counts.most_common(args.top)
     if not items:
         sys.exit("No keywords found.")
 
     svg = make_svg(layout(items, args.min_size, args.max_size))
     if not args.output.lower().endswith(".svg"):
+        title = f"arXiv Title Keywords ({datetime.today():%Y-%m-%d})"
         svg = (
-            '<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><title>Word Cloud</title>'
+            f'<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><title>{title}</title>'
             "<style>body{margin:0;background:#fff;text-align:center}"
-            "svg{max-width:100%;height:auto}</style>" + svg + "</html>"
+            "h1{font:700 24px sans-serif;margin:24px 0 8px}"
+            f"svg{{max-width:100%;height:auto}}</style><h1>{title}</h1>" + svg + "</html>"
         )
     Path(args.output).write_text(svg, encoding="utf-8")
 
